@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, Button, StyleSheet, Alert, SafeAreaView, ScrollView } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import EncryptedStorage from 'react-native-encrypted-storage';
 import Note from './components/Note';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TRootStackParamList } from './App';
@@ -46,23 +46,23 @@ export default class Notes extends React.Component<TProps, IState> {
 		this.storeNotes(this.state.notes);
 	}
 
+	private getStorageKey(): string {
+		return 'notes-' + this.props.route.params.user.username;
+	}
+
+	// EncryptedStorage.getItem throws on a missing key (unlike AsyncStorage, which returns null)
 	private async getStoredNotes(): Promise<INote[]> {
-		const suffix = this.props.route.params.user.username + '-' + this.props.route.params.user.password;
-
-		const value = await AsyncStorage.getItem('notes-' + suffix);
-
-		if (value !== null) {
-			return JSON.parse(value);
-		} else {
+		try {
+			const value = await EncryptedStorage.getItem(this.getStorageKey());
+			return value !== null ? JSON.parse(value) : [];
+		} catch {
 			return [];
 		}
 	}
 
 	private async storeNotes(notes: INote[]) {
-		const suffix = this.props.route.params.user.username + '-' + this.props.route.params.user.password;
-
 		const jsonValue = JSON.stringify(notes);
-		await AsyncStorage.setItem('notes-' + suffix, jsonValue);
+		await EncryptedStorage.setItem(this.getStorageKey(), jsonValue);
 	}
 
 	private onNoteTitleChange(value: string) {

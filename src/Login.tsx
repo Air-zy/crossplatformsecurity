@@ -14,25 +14,20 @@ interface IProps {
 
 type TProps = NativeStackScreenProps<TRootStackParamList, 'Login'> & IProps;
 
+// airzy: mock users, shipped in the client bundle - readable by anyone who  unzips the app. Fine for local dev/demo only...
+const users: IUser[] = [
+	{ username: 'joe', password: 'secret' },
+	{ username: 'bob', password: 'password' },
+];
+
 export default function Login(props: TProps) {
 	const [username, setUsername] = React.useState('');
 	const [password, setPassword] = React.useState('');
 
-	const users: IUser[] = [
-		{ username: 'joe', password: 'secret' },
-		{ username: 'bob', password: 'password' },
-	];
-
 	function login() {
-		let foundUser: IUser | false = false;
-
-		for (const user of users) {
-			if (username === user.username && password === user.password) {
-				foundUser = user;
-
-				break;
-			}
-		}
+		const foundUser = users.find(
+			(user) => username.trim() === user.username && password === user.password
+		);
 
 		if (foundUser) {
 			props.onLogin(foundUser);
@@ -49,17 +44,21 @@ export default function Login(props: TProps) {
 				value={username}
 				onChangeText={setUsername}
 				placeholder="Username"
+				autoCapitalize="none"
+				autoCorrect={false}
 			/>
 			<TextInput
 				style={styles.password}
 				value={password}
 				onChangeText={setPassword}
 				placeholder="Password"
+				secureTextEntry
+				autoCapitalize="none"
 			/>
 			<Button title="Login" onPress={login} />
 		</View>
 	);
-};
+}
 
 const styles = StyleSheet.create({
 	container: {
@@ -83,5 +82,5 @@ const styles = StyleSheet.create({
 		borderColor: '#ccc',
 		padding: 10,
 		marginBottom: 10,
-	}
+	},
 });
