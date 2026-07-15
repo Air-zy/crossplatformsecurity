@@ -1,5 +1,10 @@
 import React from 'react';
 import { View, Text, TextInput, Button, StyleSheet, Alert, SafeAreaView, ScrollView } from 'react-native';
+// SECURITY FIX (Insecure Data Storage): AsyncStorage stores data as
+// plain, unencrypted text in a SQLite DB / plist file that is readable
+// by anyone with device or backup access. Replaced with
+// react-native-encrypted-storage, which encrypts values at rest using
+// the Android Keystore / iOS Keychain.
 import EncryptedStorage from 'react-native-encrypted-storage';
 import Note from './components/Note';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -46,23 +51,44 @@ export default class Notes extends React.Component<TProps, IState> {
 		this.storeNotes(this.state.notes);
 	}
 
-	private getStorageKey(): string {
-		return 'notes-' + this.props.route.params.user.username;
-	}
-
-	// EncryptedStorage.getItem throws on a missing key (unlike AsyncStorage, which returns null)
+	// SECURITY FIX (Insecure Data Storage + Insecure Code Practice):
+	// The original storage key was `notes-${username}-${password}`,
+	// meaning the user's plain-text password was embedded directly in
+	// the AsyncStorage key string (e.g. "notes-joe-secret"). Storage
+	// keys are commonly visible in device logs, debugging tools, and
+	// storage inspectors, so this leaked the password even though the
+	// value itself wasn't touched. The key now uses only the username,
+	// which is sufficient to namespace notes per user without exposing
+	// any credential.
 	private async getStoredNotes(): Promise<INote[]> {
+		const key = 'notes-' + this.props.route.params.user.username;
+
 		try {
-			const value = await EncryptedStorage.getItem(this.getStorageKey());
-			return value !== null ? JSON.parse(value) : [];
-		} catch {
+			const value = await EncryptedStorage.getItem(key);
+
+			if (value !== null) {
+				return JSON.parse(value);
+			} else {
+				return [];
+			}
+		} catch (error) {
+			console.error('Failed to retrieve notes:', error);
 			return [];
 		}
 	}
 
 	private async storeNotes(notes: INote[]) {
+		const key = 'notes-' + this.props.route.params.user.username;
 		const jsonValue = JSON.stringify(notes);
-		await EncryptedStorage.setItem(this.getStorageKey(), jsonValue);
+
+		try {
+			// EncryptedStorage.setItem encrypts jsonValue before writing
+			// it to disk, addressing the insecure data storage vulnerability
+			// documented in the Security Assessment.
+			await EncryptedStorage.setItem(key, jsonValue);
+		} catch (error) {
+			console.error('Failed to store notes:', error);
+		}
 	}
 
 	private onNoteTitleChange(value: string) {
