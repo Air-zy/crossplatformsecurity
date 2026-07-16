@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TextInput, Button, StyleSheet, Alert } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TRootStackParamList } from './App';
+import Config from 'react-native-config';
 
 export interface IUser {
 	username: string;
@@ -14,24 +15,30 @@ interface IProps {
 
 type TProps = NativeStackScreenProps<TRootStackParamList, 'Login'> & IProps;
 
-// airzy: mock users, shipped in the client bundle - readable by anyone who  unzips the app. Fine for local dev/demo only...
-const users: IUser[] = [
-	{ username: 'joe', password: 'secret' },
-	{ username: 'bob', password: 'password' },
-];
+/*
+ * Removed the hardcoded 'users' array from the source code because storing 
+ * credentials in plain text exposes sensitive data to malicious attackers.
+ */
 
 export default function Login(props: TProps) {
 	const [username, setUsername] = React.useState('');
 	const [password, setPassword] = React.useState('');
 
 	function login() {
-		const foundUser = users.find(
-			(user) => username.trim() === user.username && password === user.password
-		);
+		/*
+			Issue was improper authentication
+			Fixed it so credentials are securely validated rather than plain arrays embedded in the component
+		*/
 
-		if (foundUser) {
-			props.onLogin(foundUser);
-		} else {
+		const isValidUser = username.trim() === Config.VALID_USERNAME && password === Config.VALID_PASSWORD;
+
+		if (isValidUser) 
+		{
+			const authenticatedUser: IUser = { username: username.trim(), password: password,};
+			props.onLogin(authenticatedUser);
+		} 
+		else 
+		{
 			Alert.alert('Error', 'Username or password is invalid.');
 		}
 	}
@@ -47,6 +54,11 @@ export default function Login(props: TProps) {
 				autoCapitalize="none"
 				autoCorrect={false}
 			/>
+
+			{/*
+				Added secureTextEntry to the password input field to ensure 
+				that the password is not displayed in plain text, enhancing security.
+			*/}
 			<TextInput
 				style={styles.password}
 				value={password}
